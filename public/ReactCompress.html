@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reactron File Compressor (Up to 1GB -> Under 5MB)</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181b24;
+      --border: #2a2f3d;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #22c55e;
+      --warn: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+    .box {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: grid;
+      gap: 14px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .back-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+    .back-link:hover {
+      color: var(--text);
+      border-color: var(--accent);
+    }
+    h1 { margin: 0; font-size: 1.2rem; }
+    p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .drop {
+      border: 1.5px dashed var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .drop:hover { border-color: var(--accent); }
+    input[type="file"] { display: none; }
+    .row { display: grid; gap: 6px; }
+    label { font-size: 0.85rem; color: var(--muted); display: flex; justify-content: space-between; }
+    select, input[type="range"] { width: 100%; }
+    select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .stats {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.88rem;
+      display: grid;
+      gap: 6px;
+    }
+    .ok { color: var(--ok); font-weight: 600; }
+    .warn { color: var(--warn); font-weight: 600; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      flex: 1;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+    }
+
+        button:hover { background: var(--accent-hover); }
+    button.secondary { background: #272c3a; color: var(--text); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    img.preview {
+      max-height: 190px;
+      width: 100%;
+      object-fit: contain;
+      border-radius: 10px;
+      background: var(--bg);
+      display: none;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="top-bar">
+      <a id="backToChatBtn" class="back-link" href="https://reactron-chat.vercel.app">← Back to Reactron Chat</a>
+    </div>
+
+    <div>
+      <h1>File Compressor</h1>
+      <p>Accepts up to <strong>1.00 GB</strong> input • compresses under <strong>5.00 MB</strong> for chat.</p>
+    </div>
+
+    <label class="drop" for="fileInput">
+      <div id="dropLabel">Tap to pick an image up to 1 GB (PNG, JPG, WebP)</div>
+      <input id="fileInput" type="file" accept="image/*" />
+    </label>
+
+    <img id="preview" class="preview" alt="Compressed preview" />
+
+    <div class="row">
+      <label><span>Output Format</span></label>
+      <select id="formatSelect">
+        <option value="image/jpeg">JPEG (.jpg)</option>
+        <option value="image/webp">WebP (.webp)</option>
+        <option value="image/png">PNG (.png)</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label><span>Quality</span><span id="qualityVal">80%</span></label>
+      <input id="qualityRange" type="range" min="0.1" max="0.95" step="0.05" value="0.8" />
+    </div>
+
+    <div class="row">
+      <label><span>Max Width / Height</span><span id="scaleVal">1600px</span></label>
+      <input id="scaleRange" type="range" min="480" max="2560" step="80" value="1600" />
+    </div>
+
+    <div class="stats" id="stats">
+      <div>Original size: <strong>—</strong></div>
+      <div>Compressed size: <strong>—</strong></div>
+      <div>Status: <strong>Waiting for file (up to 1.00 GB)</strong></div>
+    </div>
+
+    <div class="actions">
+      <button id="autoFitBtn" class="secondary" type="button" disabled>Auto-Fit &lt; 5MB</button>
+      <button id="downloadBtn" type="button" disabled>Download</button>
+      <button id="useFileBtn" type="button" disabled style="display:none;">Send to Chat</button>
+    </div>
+  </div>
+
+  <div id="reactron-limit-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="reactron-limit-title">
+    <div class="modal-card">
+      <div id="reactron-limit-title" style="font-weight:700;font-size:1.05rem;">File Over 1 GB Input Limit</div>
+      <div id="reactron-limit-details" style="font-size:0.9rem;color:#cbd5e1;line-height:1.45;"></div>
+      <div class="actions" style="justify-content:flex-end;margin-top:4px;">
+        <button id="reactron-limit-ok" type="button">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_INPUT_BYTES = 1024 * 1024 * 1024;
+    const TARGET_MAX_BYTES = 5 * 1024 * 1024;
+    const CHAT_URL = "https://reactron-chat.vercel.app";
+    const backToChatBtn = document.getElementById("backToChatBtn");
+    const fileInput = document.getElementById("fileInput");
+    const dropLabel = document.getElementById("dropLabel");
+    const formatSelect = document.getElementById("formatSelect");
+    const qualityRange = document.getElementById("qualityRange");
+    const qualityVal = document.getElementById("qualityVal");
+    const scaleRange = document.getElementById("scaleRange");
+    const scaleVal = document.getElementById("scaleVal");
+    const statsEl = document.getElementById("stats");
+    const previewEl = document.getElementById("preview");
+    const autoFitBtn = document.getElementById("autoFitBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const useFileBtn = document.getElementById("useFileBtn");
+
+    const limitModal = document.getElementById("reactron-limit-modal");
+    const limitDetails = document.getElementById("reactron-limit-details");
+    const limitOkBtn = document.getElementById("reactron-limit-ok");
+
+    let sourceFile = null;
+    let sourceImg = null;
+    let compressedBlob = null;
+    let previewUrl = "";
+
+    const fmtSize = (bytes) => {
+      if (bytes >= 1024 * 1024 * 1024) {
+        return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+      }
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    };
+
+    backToChatBtn.addEventListener("click", (e) => {
+      if (window.opener && !window.opener.closed) {
+        e.preventDefault();
+        window.opener.focus();
+        window.close();
+        return;
+      }
+      window.location.href = CHAT_URL;
+    });
+
+    function openOver1GBModal(file) {
+      limitDetails.innerHTML =
+        `<strong>${file.name}</strong> is <strong>${fmtSize(file.size)}</strong>, which exceeds the compressor's <strong>1.00 GB</strong> max input size.`;
+      limitModal.style.display = "flex";
+    }
+
+    limitOkBtn.addEventListener("click", () => {
+      limitModal.style.display = "none";
+      fileInput.value = "";
+    });
+
+    function renderStats() {
+      if (!sourceFile || !compressedBlob) return;
+      const fits = compressedBlob.size <= TARGET_MAX_BYTES;
+      statsEl.innerHTML = `
+        <div>Original size: <strong>${fmtSize(sourceFile.size)}</strong></div>
+        <div>Compressed size: <strong>${fmtSize(compressedBlob.size)}</strong></div>
+        <div>Status: <span class="${fits ? "ok" : "warn"}">${
+          fits ? "Under 5 MB — ready for Reactron Chat" : "Still over 5 MB — lower quality or max size"
+        }</span></div>
+      `;
+      downloadBtn.disabled = false;
+      autoFitBtn.disabled = false;
+      if (window.opener || window.parent !== window) {
+        useFileBtn.style.display = "inline-block";
+        useFileBtn.disabled = !fits;
+      }
+    }
+
+    async function compressCurrent() {
+      if (!sourceImg || !sourceFile) return;
+      qualityVal.textContent = `${Math.round(Number(qualityRange.value) * 100)}%`;
+      scaleVal.textContent = `${scaleRange.value}px`;
+
+      const maxDim = Number(scaleRange.value);
+      let { width, height } = sourceImg;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(sourceImg, 0, 0, width, height);
+
+      const mime = formatSelect.value;
+      const quality = mime === "image/png" ? undefined : Number(qualityRange.value);
+
+      compressedBlob = await new Promise((resolve) =>
+        canvas.toBlob((blob) => resolve(blob), mime, quality)
+      );
+
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (compressedBlob) {
+        previewUrl = URL.createObjectURL(compressedBlob);
+        previewEl.src = previewUrl;
+        previewEl.style.display = "block";
+      }
+      renderStats();
+    }
+
+    async function autoFitUnder5MB() {
+      if (!sourceImg || !sourceFile) return;
+      if (formatSelect.value === "image/png") formatSelect.value = "image/jpeg";
+      const scales = [1600, 1280, 960, 720];
+      const qualities = [0.85, 0.7, 0.55, 0.4, 0.25];
+
+      for (const dim of scales) {
+        scaleRange.value = String(dim);
+        for (const q of qualities) {
+          qualityRange.value = String(q);
+          await compressCurrent();
+          if (compressedBlob && compressedBlob.size <= TARGET_MAX_BYTES) return;
+        }
+      }
+    }
+
+    function loadFile(file) {
+      if (!file) return;
+      if (file.size > MAX_INPUT_BYTES) {
+        openOver1GBModal(file);
+        return;
+      }
+      sourceFile = file;
+      dropLabel.textContent = `${file.name} (${fmtSize(file.size)})`;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = async () => {
+        URL.revokeObjectURL(url);
+        sourceImg = img;
+        await compressCurrent();
+        if (file.size > TARGET_MAX_BYTES) await autoFitUnder5MB();
+      };
+      img.src = url;
+    }
+
+    fileInput.addEventListener("change", (e) => loadFile(e.target.files[0]));
+    formatSelect.addEventListener("change", compressCurrent);
+    qualityRange.addEventListener("input", compressCurrent);
+    scaleRange.addEventListener("input", compressCurrent);
+    autoFitBtn.addEventListener("click", autoFitUnder5MB);
+
+    downloadBtn.addEventListener("click", () => {
+      if (!compressedBlob || !sourceFile) return;
+      const ext = compressedBlob.type.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
+      const baseName = sourceFile.name.replace(/\.[^/.]+$/, "");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(compressedBlob);
+      a.download = `${baseName}-compressed.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    });
+
+    useFileBtn.addEventListener("click", () => {
+      if (!compressedBlob || compressedBlob.size > TARGET_MAX_BYTES || !sourceFile) return;
+      const ext = compressedBlob.type.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
+      const baseName = sourceFile.name.replace(/\.[^/.]+$/, "");
+      const outFile = new File([compressedBlob], `${baseName}-compressed.${ext}`, {
+        type: compressedBlob.type
+      });
+      const target = window.opener && !window.opener.closed
+        ? window.opener
+        : (window.parent !== window ? window.parent : null);
+
+      if (target) {
+        target.postMessage({ type: "REACTRON_COMPRESSED_FILE", file: outFile }, "*");
+        if (window.opener && !window.opener.closed) {
+          window.opener.focus();
+          window.close();
+        }
+      } else {
+        window.location.href = CHAT_URL;
+      }
+    });
+
+    window.addEventListener("message", (event) => {
+      if (event.data?.type === "REACTRON_OVERSIZE_FILE" && event.data.file instanceof File) {
+        loadFile(event.data.file);
+      }
+    });
+  </script>
+</body>
+</html>
